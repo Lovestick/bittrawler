@@ -50,6 +50,8 @@ func run(args []string) int {
 		return runSettings(args[1:])
 	case "reclassify":
 		return runReclassify(args[1:])
+	case "import-bitmagnet":
+		return runImportBitmagnet(args[1:])
 	case "help", "-h", "--help":
 		usage(os.Stdout)
 
@@ -75,8 +77,12 @@ Commands:
                reset a stored setting to its default
   reclassify   re-run the classifier over the stored rows (dry run unless -apply;
                -delete-rejected removes the rows the blocking rules now reject)
+  import-bitmagnet -dsn <postgres url>
+               copy the torrents from a bitmagnet database (dry run unless -apply;
+               -since YYYY-MM-DD and -limit narrow it)
 
-Flags accepted by run, doctor, healthcheck, auth, settings and reclassify:
+Flags accepted by run, doctor, healthcheck, auth, settings, reclassify and
+import-bitmagnet:
   -data string       data directory (default ./data)
   -http string       override web.address, for example 0.0.0.0:6684
   -dht string        override dht.listen_address

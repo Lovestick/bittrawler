@@ -101,8 +101,34 @@ Set **Retention Months** to `0` if you want to keep everything.
 | `bittrawler auth reset` | Clear the administrator account and run setup again. |
 | `bittrawler settings reset <key>` | Reset one stored setting to its default. |
 | `bittrawler reclassify` | Re-run the classifier over stored rows. A dry run unless `-apply` is added; `-delete-rejected` removes newly blocked torrents from the database |
+| `bittrawler import-bitmagnet -dsn <url>` | Copy the torrents from a bitmagnet database. A dry run unless `-apply` is added; see [Moving from bitmagnet](#moving-from-bitmagnet). |
 
 `run` accepts `-data` for the data directory, `-http` and `-dht` for the listen addresses, and `-log-level`.
+
+## Moving from bitmagnet
+
+`import-bitmagnet` copies the torrents bitmagnet has collected into BitTrawler, so you don't start with an empty index. Each torrent goes through the same checks as one the crawler has just found:
+- The banning checks, the blocklist, and your **Drop Adult** and **Drop These Scripts** settings all apply.
+- Torrents older than your retention are skipped.
+- Malware and banned content are added to the blocklist.
+
+bitmagnet's file lists are only used to categorise each torrent and are not stored. Imported torrents keep the date bitmagnet found them, so they don't show up in the RSS feed as new.
+
+BitTrawler must be stopped while it runs, and bitmagnet's Postgres must be running. bitmagnet itself can stay stopped. With Docker, run it in a one-off container that can reach the bitmagnet database:
+
+```sh
+docker stop bittrawler
+docker run --rm --user 1000:1000 --network container:bitmagnet-postgres -v /path/to/bittrawler/data:/data \
+  ghcr.io/bittrawler/bittrawler:latest import-bitmagnet \
+  -dsn "postgres://postgres:postgres@127.0.0.1:5432/bitmagnet?sslmode=disable"
+```
+
+Use the same `--user` as your BitTrawler container. That is a dry run that reports what would be imported. Add `-apply` to import, then start BitTrawler again.
+- Running it twice is safe: torrents already in BitTrawler are skipped.
+- `-since YYYY-MM-DD` imports only torrents found since that date.
+- `-limit N` reads only the first N torrents, which is useful for a quick dry run.
+
+The import adds one index to bitmagnet's `torrents` table so it can page through the table quickly. On a 6.4 million torrent bitmagnet database (69 GB), the import read everything in 1 hour 7 minutes and imported 5.8 million torrents.
 
 ## Licence
 

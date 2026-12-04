@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/gofrs/flock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -560,4 +561,41 @@ func TestAuthResetOnADirectoryWithNoAccount(t *testing.T) {
 		// Deleting keys that were never set leaves no settings behind.
 		assert.Empty(t, readSettings(t, dir))
 	})
+}
+
+// TestImportBitmagnetNeedsADSN checks that the import refuses to start without
+// the bitmagnet database URL and says what is missing.
+func TestImportBitmagnetNeedsADSN(t *testing.T) {
+	t.Setenv("BITMAGNET_DSN", "")
+
+	var code int
+
+	_, stderr := captureOutput(t, func() {
+		code = run([]string{"import-bitmagnet", "-data", t.TempDir()})
+	})
+
+	assert.Equal(t, 2, code)
+	assert.Contains(t, stderr, "-dsn is required")
+}
+
+// TestImportBitmagnetNeedsTheInstanceStopped checks that the import will not
+// share a data directory with a running instance.
+func TestImportBitmagnetNeedsTheInstanceStopped(t *testing.T) {
+	dir := t.TempDir()
+
+	lock := flock.New(filepath.Join(dir, ".lock"))
+	locked, err := lock.TryLock()
+	require.NoError(t, err)
+	require.True(t, locked)
+
+	t.Cleanup(func() { _ = lock.Unlock() })
+
+	var code int
+
+	_, stderr := captureOutput(t, func() {
+		code = run([]string{"import-bitmagnet", "-data", dir, "-dsn", "postgres://unused/bitmagnet"})
+	})
+
+	assert.Equal(t, 1, code)
+	assert.Contains(t, stderr, "stop the running instance first")
 }
